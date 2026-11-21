@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-11-14T18:24:48.706Z",
-  "drawCount": 1250,
+  "generatedAt": "2026-11-21T19:39:28.292Z",
+  "drawCount": 1251,
   "requestedSampleSize": 100000,
   "seed": 42,
   "model": "ensemble",
-  "sampleSize": 1150,
+  "sampleSize": 1151,
   "theoreticalExpectedMatches": 0.8,
-  "aiAverageMatch": 0.793,
-  "aiStdDev": 0.7708,
+  "aiAverageMatch": 0.7941,
+  "aiStdDev": 0.7713,
   "aiStdError": 0.0227,
-  "randomAverageMatch": 0.7722,
-  "randomStdDev": 0.7592,
+  "randomAverageMatch": 0.7724,
+  "randomStdDev": 0.7589,
   "randomStdError": 0.0224,
-  "meanDifference": 0.0208,
+  "meanDifference": 0.0217,
   "standardErrorOfDifference": 0.0319,
-  "zScore": 0.652,
+  "zScore": 0.6803,
   "aiThreePlus": 21,
   "randomThreePlus": 21,
-  "aiThreePlusRate": 0.0183,
-  "randomThreePlusRate": 0.0183,
+  "aiThreePlusRate": 0.0182,
+  "randomThreePlusRate": 0.0182,
   "threeMatchStandardError": 0.0056,
   "threeMatchZScore": 0,
   "aiFourPlus": 1,
@@ -24171,6 +24171,27 @@
         24,
         28,
         44
+      ],
+      "randomMatches": 1
+    },
+    {
+      "drawNumber": 1251,
+      "aiNumbers": [
+        3,
+        12,
+        17,
+        18,
+        29,
+        39
+      ],
+      "aiMatches": 2,
+      "randomNumbers": [
+        8,
+        12,
+        13,
+        19,
+        32,
+        38
       ],
       "randomMatches": 1
     }
