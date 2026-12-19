@@ -1,20 +1,20 @@
 {
-  "generatedAt": "2026-12-13T04:49:08.175Z",
-  "drawCount": 1254,
+  "generatedAt": "2026-12-19T17:14:54.386Z",
+  "drawCount": 1255,
   "requestedSampleSize": 100000,
   "seed": 42,
   "model": "ensemble",
-  "sampleSize": 1154,
+  "sampleSize": 1155,
   "theoreticalExpectedMatches": 0.8,
-  "aiAverageMatch": 0.7938,
+  "aiAverageMatch": 0.7931,
   "aiStdDev": 0.7719,
   "aiStdError": 0.0227,
-  "randomAverageMatch": 0.7721,
+  "randomAverageMatch": 0.7714,
   "randomStdDev": 0.7595,
-  "randomStdError": 0.0224,
+  "randomStdError": 0.0223,
   "meanDifference": 0.0217,
-  "standardErrorOfDifference": 0.0319,
-  "zScore": 0.6803,
+  "standardErrorOfDifference": 0.0318,
+  "zScore": 0.6824,
   "aiThreePlus": 21,
   "randomThreePlus": 21,
   "aiThreePlusRate": 0.0182,
@@ -24254,6 +24254,27 @@
         16,
         22,
         27,
+        44
+      ],
+      "randomMatches": 0
+    },
+    {
+      "drawNumber": 1255,
+      "aiNumbers": [
+        3,
+        7,
+        13,
+        17,
+        18,
+        36
+      ],
+      "aiMatches": 0,
+      "randomNumbers": [
+        3,
+        19,
+        26,
+        37,
+        43,
         44
       ],
       "randomMatches": 0
