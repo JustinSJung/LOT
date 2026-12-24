@@ -1,6 +1,6 @@
 import type { LottoNumber } from "./types";
 import { consecutiveRuns } from "./distribution";
-import { scoreBalance, scoreFrequency, scorePattern, scoreRecentTrend, type ScoringContext } from "./scoring";
+import { scoreBalance, scorePattern, scoreRarity, scoreRecentTrend, type ScoringContext } from "./scoring";
 
 /**
  * Entertainment framing only — these are statistical characteristics of a
@@ -94,7 +94,7 @@ export function computeLuckProfile(numbers: LottoNumber[], ctx: ScoringContext):
   const balance = scoreBalance(numbers);
   const pattern = scorePattern(numbers, ctx);
   const trend = scoreRecentTrend(numbers, ctx);
-  const rarity = 100 - scoreFrequency(numbers, ctx);
+  const rarity = scoreRarity(numbers, ctx);
   const diversity = scoreDiversity(numbers);
 
   return {

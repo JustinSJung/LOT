@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { generateCombinations, type GeneratorModel } from "./generator";
 import { createRng } from "./rng";
+import { buildScoringContext, computeEnsembleScore, scoreCombination } from "./scoring";
 import { makeFixtureDraws } from "./testFixtures";
 
 const MODELS: GeneratorModel[] = [
@@ -46,5 +47,11 @@ describe("generateCombinations", () => {
     const hot = generateCombinations(draws, { model: "hotNumbers", count: 1, poolSize: 300, rng: createRng(1) })[0];
     const cold = generateCombinations(draws, { model: "coldNumbers", count: 1, poolSize: 300, rng: createRng(1) })[0];
     expect(hot.breakdown.frequency).toBeGreaterThanOrEqual(cold.breakdown.frequency);
+  });
+
+  it.each(MODELS)("%s 모델: 표시 점수가 번호 교체 시 재계산 점수와 같은 기준이다", (model) => {
+    const [pick] = generateCombinations(draws, { model, count: 1, poolSize: 2000, rng: createRng(5) });
+    const recalculated = scoreCombination(pick.numbers, buildScoringContext(draws), { rng: createRng(6) });
+    expect(Math.abs(pick.ensembleScore - computeEnsembleScore(recalculated))).toBeLessThan(1.5);
   });
 });

@@ -8,14 +8,18 @@ import {
   computeNextDrawDateTime,
   computeNextDrawNumber,
   generateCombinations,
+  generateSpreadGames,
   scoreCombination,
   type Draw,
   type LottoNumber,
   type LuckProfile,
+  type PopularityModel,
+  type SpreadGame,
 } from "@/lib/lottery";
 import {
   getSavedSets,
   saveSet,
+  deleteSet,
   computeReadyResults,
   getPendingSets,
   type SavedSet,
@@ -25,6 +29,22 @@ import { publicAsset } from "@/lib/basePath";
 import { GENERATOR_PATHS, type GeneratorPathOption } from "@/lib/generatorPaths";
 import { PathCard } from "./path-card";
 import { SavedSetsPanel } from "./saved-sets-panel";
+import { SpreadGames } from "./spread-games";
+
+type Mode = "spread" | "paths";
+
+const MODES: { value: Mode; label: string; description: string }[] = [
+  {
+    value: "spread",
+    label: "분산 5게임",
+    description: "30개 번호를 겹치지 않게 5게임으로 나눕니다.",
+  },
+  {
+    value: "paths",
+    label: "5가지 경로",
+    description: "과거 통계를 보는 관점별로 한 게임씩 뽑습니다. 재미용입니다.",
+  },
+];
 
 interface GeneratedEntry {
   path: GeneratorPathOption;
@@ -41,9 +61,7 @@ function arraysEqual(a: LottoNumber[], b: LottoNumber[]): boolean {
 }
 
 function formatCountdown(target: Date): string {
-  const diffMs = target.getTime() - Date.now();
-  if (diffMs <= 0) return "곧 결과가 반영됩니다 — 새로고침해서 확인해보세요";
-  const totalMinutes = Math.floor(diffMs / 60_000);
+  const totalMinutes = Math.max(0, Math.floor((target.getTime() - Date.now()) / 60_000));
   const days = Math.floor(totalMinutes / (60 * 24));
   const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
   const minutes = totalMinutes % 60;
@@ -57,7 +75,13 @@ export function GeneratorView() {
   const [entries, setEntries] = useState<GeneratedEntry[] | null>(null);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [countdown, setCountdown] = useState("");
+  const [mode, setMode] = useState<Mode>("spread");
+  const [popularity, setPopularity] = useState<PopularityModel | null>(null);
+  const [isPopularityReady, setIsPopularityReady] = useState(false);
+  const [spreadGames, setSpreadGames] = useState<SpreadGame[] | null>(null);
+  // Null until mounted: the static HTML is built once a week, so a round
+  // number computed at build time could already be out of date.
+  const [nextDraw, setNextDraw] = useState<{ number: number; countdown: string } | null>(null);
 
   useEffect(() => {
     fetch(publicAsset("data/draws.json"))
@@ -67,6 +91,13 @@ export function GeneratorView() {
       })
       .then((data: Draw[]) => setDraws(data))
       .catch((err) => setLoadError(String(err.message || err)));
+
+    // Optional: without it the spread mode still works, it just can't rank by popularity.
+    fetch(publicAsset("data/popularity.json"))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PopularityModel | null) => setPopularity(data))
+      .catch(() => setPopularity(null))
+      .finally(() => setIsPopularityReady(true));
 
     // Deliberately read localStorage after mount, not from useState's
     // initializer: the static export has no per-user data at build time, so
@@ -79,15 +110,17 @@ export function GeneratorView() {
 
   useEffect(() => {
     function tick() {
-      setCountdown(formatCountdown(computeNextDrawDateTime()));
+      setNextDraw({
+        number: computeNextDrawNumber(),
+        countdown: formatCountdown(computeNextDrawDateTime()),
+      });
     }
     tick();
-    const id = setInterval(tick, 60_000);
+    const id = setInterval(tick, 15_000);
     return () => clearInterval(id);
   }, []);
 
   const scoringContext = useMemo(() => (draws ? buildScoringContext(draws) : null), [draws]);
-  const nextDrawNumber = useMemo(() => computeNextDrawNumber(), []);
 
   const readyResults = useMemo(
     () => (draws ? computeReadyResults(savedSets, draws) : []),
@@ -99,7 +132,11 @@ export function GeneratorView() {
   );
 
   function handleGenerate() {
-    if (!draws) return;
+    if (mode === "spread") {
+      setSpreadGames(generateSpreadGames(popularity));
+      return;
+    }
+    if (!draws || !scoringContext) return;
     setIsGenerating(true);
     setExpandedIndex(null);
 
@@ -115,7 +152,7 @@ export function GeneratorView() {
           path,
           numbers: combo.numbers,
           ensembleScore: combo.ensembleScore,
-          luckProfile: computeLuckProfile(combo.numbers, buildScoringContext(draws)),
+          luckProfile: computeLuckProfile(combo.numbers, scoringContext),
         };
       });
       setEntries(next);
@@ -158,7 +195,7 @@ export function GeneratorView() {
     const entry = entries[index];
     saveSet({
       numbers: entry.numbers,
-      drawNumber: nextDrawNumber,
+      drawNumber: computeNextDrawNumber(),
       pathLabel: entry.path.label,
       model: entry.path.model,
       name: null,
@@ -167,11 +204,36 @@ export function GeneratorView() {
     incrementCounter("setsSaved");
   }
 
-  function isEntrySaved(entry: GeneratedEntry): boolean {
+  function handleSaveSpread(indexes: number[]) {
+    if (!spreadGames) return;
+    for (const index of indexes) {
+      const { numbers } = spreadGames[index];
+      if (isSaved(numbers)) continue;
+      saveSet({
+        numbers,
+        drawNumber: computeNextDrawNumber(),
+        pathLabel: `분산 ${index + 1}게임`,
+        model: "spread",
+        name: null,
+      });
+      incrementCounter("setsSaved");
+    }
+    setSavedSets(getSavedSets());
+  }
+
+  function handleDelete(id: string) {
+    deleteSet(id);
+    setSavedSets(getSavedSets());
+  }
+
+  function isSaved(numbers: LottoNumber[]): boolean {
     return savedSets.some(
-      (s) => s.drawNumber === nextDrawNumber && arraysEqual(s.numbers, entry.numbers),
+      (s) => s.drawNumber === nextDraw?.number && arraysEqual(s.numbers, numbers),
     );
   }
+
+  const isReady = mode === "spread" ? isPopularityReady : draws !== null;
+  const hasResult = mode === "spread" ? spreadGames !== null : entries !== null;
 
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -183,15 +245,15 @@ export function GeneratorView() {
           내 번호 뽑기
         </h1>
         <p className="mt-2 text-sm text-neutral-400">
-          {nextDrawNumber}회차 — {countdown || "…"} 후 추첨
+          {nextDraw ? `${nextDraw.number}회차 — ${nextDraw.countdown} 후 추첨` : "…"}
         </p>
         <p className="mt-3 text-xs text-neutral-500">
-          통계적 순위 참고용입니다 — 모든 6/45 조합은 당첨 확률이 동일합니다. 이 도구는
-          당첨번호를 예측하지 않습니다.
+          모든 6/45 조합의 1등 확률은 814만분의 1로 같고, 이 도구는 당첨번호를 예측하지
+          않습니다. 추첨 결과는 보통 일요일에 반영됩니다.
         </p>
       </div>
 
-      <SavedSetsPanel readyResults={readyResults} pendingSets={pendingSets} />
+      <SavedSetsPanel readyResults={readyResults} pendingSets={pendingSets} onDelete={handleDelete} />
 
       {loadError && (
         <p className="mb-6 rounded-lg border border-red-900/50 bg-red-950/30 p-4 text-sm text-red-300">
@@ -203,16 +265,43 @@ export function GeneratorView() {
         <p className="mb-6 text-sm text-neutral-500">회차 데이터를 불러오는 중…</p>
       )}
 
+      <div className="mb-4">
+        <div className="grid grid-cols-2 gap-1 rounded-full border border-neutral-800 bg-neutral-900 p-1">
+          {MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              aria-pressed={mode === m.value}
+              onClick={() => setMode(m.value)}
+              className={`rounded-full py-2 text-sm font-medium transition-colors ${
+                mode === m.value
+                  ? "bg-neutral-700 text-neutral-50"
+                  : "text-neutral-400 hover:text-neutral-200"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-xs text-neutral-400">
+          {MODES.find((m) => m.value === mode)?.description}
+        </p>
+      </div>
+
       <button
         type="button"
         onClick={handleGenerate}
-        disabled={!draws || isGenerating}
+        disabled={!isReady || isGenerating}
         className="w-full rounded-full bg-emerald-500 py-3 text-sm font-semibold text-neutral-950 transition-colors hover:bg-emerald-400 disabled:cursor-default disabled:bg-neutral-700 disabled:text-neutral-400"
       >
-        {isGenerating ? "생성 중…" : entries ? "다시 뽑기" : "내 번호 뽑기"}
+        {isGenerating ? "생성 중…" : hasResult ? "다시 뽑기" : "내 번호 뽑기"}
       </button>
 
-      {entries && (
+      {mode === "spread" && spreadGames && (
+        <SpreadGames games={spreadGames} isSaved={isSaved} onSave={handleSaveSpread} />
+      )}
+
+      {mode === "paths" && entries && (
         <div className="mt-8 space-y-4">
           {entries.map((entry, index) => (
             <PathCard
@@ -221,7 +310,7 @@ export function GeneratorView() {
               numbers={entry.numbers}
               ensembleScore={entry.ensembleScore}
               luckProfile={entry.luckProfile}
-              isSaved={isEntrySaved(entry)}
+              isSaved={isSaved(entry.numbers)}
               isExpanded={expandedIndex === index}
               onToggleExpand={() => handleToggleExpand(index)}
               onSave={() => handleSave(index)}

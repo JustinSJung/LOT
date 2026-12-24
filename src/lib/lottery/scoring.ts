@@ -13,6 +13,7 @@ export interface ScoringContext {
   gaps: Record<LottoNumber, GapInfo>;
   pairFrequency: Map<string, number>;
   maxFrequency: number;
+  minFrequency: number;
   maxRecentFrequency: number;
   maxGap: number;
   maxPairFrequency: number;
@@ -33,6 +34,7 @@ export function buildScoringContext(
     gaps,
     pairFrequency: pairs,
     maxFrequency: Math.max(1, ...Object.values(frequency)),
+    minFrequency: Math.min(...Object.values(frequency)),
     maxRecentFrequency: Math.max(1, ...Object.values(recentFrequencyStat)),
     maxGap: Math.max(1, ...Object.values(gaps).map((g) => g.gap)),
     maxPairFrequency: Math.max(1, ...pairs.values()),
@@ -50,6 +52,18 @@ function average(numbers: LottoNumber[], lookup: (n: LottoNumber) => number): nu
 
 export function scoreFrequency(numbers: LottoNumber[], ctx: ScoringContext): number {
   return normalize(average(numbers, (n) => ctx.frequency[n]), ctx.maxFrequency);
+}
+
+/**
+ * How rarely these numbers have appeared, scaled between the most and least
+ * drawn number. (100 - scoreFrequency can't be used: all counts sit close to
+ * the maximum, so it never leaves the ~10-20 range.)
+ */
+export function scoreRarity(numbers: LottoNumber[], ctx: ScoringContext): number {
+  return normalize(
+    ctx.maxFrequency - average(numbers, (n) => ctx.frequency[n]),
+    ctx.maxFrequency - ctx.minFrequency,
+  );
 }
 
 export function scoreRecentTrend(numbers: LottoNumber[], ctx: ScoringContext): number {

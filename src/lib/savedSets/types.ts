@@ -6,9 +6,9 @@ export interface SavedSet {
   numbers: LottoNumber[];
   /** The draw this set was saved for — checked against draws.json on future visits. */
   drawNumber: number;
-  /** Which of the 5 Possible Paths this came from, e.g. "The Statistician". */
+  /** Which path or spread game this came from, e.g. "통계학자", "분산 1게임". */
   pathLabel: string;
-  model: GeneratorModel;
+  model: GeneratorModel | "spread";
   /** User-given nickname, e.g. "가족 번호". Null until renamed. */
   name: string | null;
   savedAt: string; // ISO timestamp

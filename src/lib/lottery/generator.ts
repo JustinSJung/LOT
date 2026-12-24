@@ -82,7 +82,8 @@ function orderCandidates(
 /**
  * Simulates a pool of random combinations, ranks them by the selected model,
  * and returns the top `count` with full score breakdowns. The "simulation"
- * dimension is this candidate's percentile rank within the same pool.
+ * dimension is this candidate's rawAffinity percentile within the same pool —
+ * the same yardstick for every model, not its position in that model's own ordering.
  *
  * This is a statistical ranking tool, not a probability predictor — every
  * 6/45 combination has identical odds of matching a future draw.
@@ -115,9 +116,8 @@ export function generateCombinations(
   }
 
   const ordered = orderCandidates(candidates, model, ctx);
-  const total = ordered.length;
 
-  const chosen: { candidate: Candidate; rank: number }[] = [];
+  const chosen: Candidate[] = [];
   const numberUsage = new Map<LottoNumber, number>();
 
   for (let rank = 0; rank < ordered.length && chosen.length < count; rank++) {
@@ -126,7 +126,7 @@ export function generateCombinations(
       (n) => (numberUsage.get(n) ?? 0) >= diversityLimit,
     );
     if (overused) continue;
-    chosen.push({ candidate, rank });
+    chosen.push(candidate);
     for (const n of candidate.numbers) {
       numberUsage.set(n, (numberUsage.get(n) ?? 0) + 1);
     }
@@ -135,13 +135,13 @@ export function generateCombinations(
   // Diversity constraint may leave slots unfilled on a small/skewed pool — top up ignoring it.
   for (let rank = 0; rank < ordered.length && chosen.length < count; rank++) {
     const candidate = ordered[rank];
-    if (chosen.some((c) => c.candidate === candidate)) continue;
-    chosen.push({ candidate, rank });
+    if (chosen.includes(candidate)) continue;
+    chosen.push(candidate);
   }
 
-  return chosen.map(({ candidate, rank }) => {
-    const simulationScore =
-      total > 0 ? Math.max(0, Math.min(100, ((total - rank) / total) * 100)) : 0;
+  return chosen.map((candidate) => {
+    const atOrBelow = candidates.filter((c) => c.raw <= candidate.raw).length;
+    const simulationScore = (atOrBelow / candidates.length) * 100;
     const breakdown = {
       frequency: scoreFrequency(candidate.numbers, ctx),
       recentTrend: scoreRecentTrend(candidate.numbers, ctx),

@@ -19,9 +19,11 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Draw } from "../src/lib/lottery/types";
+import type { SalesRecord } from "../src/lib/lottery/popularity";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_PATH = join(__dirname, "..", "data", "draws.json");
+const SALES_PATH = join(__dirname, "..", "data", "sales.json");
 const PUBLIC_DATA_PATH = join(__dirname, "..", "public", "data", "draws.json");
 const MIRROR_URL = "https://smok95.github.io/lotto/results/all.json";
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -31,8 +33,9 @@ interface MirrorDraw {
   numbers: number[];
   bonus_no: number;
   date: string; // ISO datetime, e.g. "2002-12-07T00:00:00Z"
-  // divisions / total_sales_amount / winners_combination are published by the
-  // mirror too, but nothing in this project's spec uses them yet — skipped.
+  /** Index 0 = 1st prize … 4 = 5th prize. An empty object means no winner. */
+  divisions?: { prize?: number; winners?: number }[];
+  total_sales_amount?: number;
 }
 
 function toDrawDate(isoDateTime: string): string {
@@ -75,6 +78,19 @@ async function main() {
   writeFileSync(DATA_PATH, content);
   mkdirSync(dirname(PUBLIC_DATA_PATH), { recursive: true });
   writeFileSync(PUBLIC_DATA_PATH, content);
+
+  // Build-time input for the popularity estimate (generate-stats.ts). Not
+  // mirrored to public/ — the site only needs the fitted result.
+  const sales: SalesRecord[] = raw
+    .map((d) => ({
+      drawNumber: d.draw_no,
+      numbers: [...d.numbers].sort((a, b) => a - b),
+      tickets: Math.round((d.total_sales_amount ?? 0) / 1000),
+      firstWinners: d.divisions?.[0]?.winners ?? 0,
+      fifthWinners: d.divisions?.[4]?.winners ?? 0,
+    }))
+    .sort((a, b) => a.drawNumber - b.drawNumber);
+  writeFileSync(SALES_PATH, "[\n" + sales.map((s) => JSON.stringify(s)).join(",\n") + "\n]\n");
 
   const latest = draws[draws.length - 1];
   console.log(`저장 완료. 총 ${draws.length}개 회차.`);

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S npx tsx
 /**
- * Regenerates data/numbers.json, data/statistics.json and data/backtest.json
- * from data/draws.json using the statistical engine in src/lib/lottery.
+ * Regenerates data/numbers.json, data/statistics.json, data/popularity.json and
+ * data/backtest.json from data/draws.json and data/sales.json using the statistical engine in src/lib/lottery.
  * Safe to run with zero draws — every output degrades to an honest empty/zero
  * shape rather than fabricating numbers (see /methodology "no fake data" rule).
  *
@@ -19,6 +19,7 @@ import { computeGaps } from "../src/lib/lottery/gap";
 import { oddEvenDistribution, lowHighDistribution, sumDistribution } from "../src/lib/lottery/distribution";
 import { pairFrequency, tripleFrequency, topEntries } from "../src/lib/lottery/patterns";
 import { runBacktest } from "../src/lib/lottery/backtest";
+import { fitPopularity, type SalesRecord } from "../src/lib/lottery/popularity";
 import { createRng } from "../src/lib/lottery/rng";
 import { DEFAULT_BACKTEST_SAMPLE_SIZE, BACKTEST_SEED } from "../src/lib/lottery/config";
 
@@ -32,6 +33,11 @@ function readDraws(): Draw[] {
   if (!existsSync(path)) return [];
   const raw = readFileSync(path, "utf-8").trim();
   return raw ? JSON.parse(raw) : [];
+}
+
+function readSales(): SalesRecord[] {
+  const path = join(DATA_DIR, "sales.json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : [];
 }
 
 function writeJson(filename: string, data: unknown) {
@@ -100,6 +106,10 @@ function main() {
     topPairs: topEntries(pairs, 10).map(([key, count]) => ({ key, count })),
     topTriples: topEntries(triples, 10).map(([key, count]) => ({ key, count })),
   });
+
+  // --- popularity.json: which numbers other players tend to buy ---
+  // Null when there is too little sales data; the generator then only spreads numbers.
+  writeJson("popularity.json", fitPopularity(readSales()));
 
   // --- backtest.json ---
   // Fixed seed -> reproducible: same draws.json always yields identical backtest.json

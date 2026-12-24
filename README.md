@@ -32,6 +32,11 @@
 최신 회차 안내, 5개 하위 기능으로의 진입점.
 
 ### 번호 생성기 (`/generator`)
+
+- **분산 5게임**(기본): 30개 번호를 겹치지 않게 5게임으로 나누고, 다른 구매자가 덜
+  고르는 쪽을 택함. 게임당 1등 확률은 그대로이고, 5게임 중 하나라도 5등 이상일
+  확률(11.36% → 11.87%)과 1등 시 예상 분배 인원만 달라짐. 번호 인기도는
+  `data/sales.json`(회차별 판매량·당첨자 수)에서 추정(`src/lib/lottery/popularity.ts`)
 - **5가지 경로**(통계학자 / 핫넘버 추적자 / 콜드넘버 사냥꾼 / 밸런스형 / 와일드카드)로
   동시에 조합 생성, 각 경로마다 Statistical Score(0-100) 표시
 - 절제된 톤의 번호 reveal 애니메이션(페이드+슬라이드, bounce/flash 없음,
@@ -111,9 +116,9 @@ src/
     seo.ts, basePath.ts, sound.ts, generatorPaths.ts
 scripts/
   fetch-draws.ts          미러에서 draws.json 갱신 (GitHub Actions 전용)
-  generate-stats.ts       numbers/statistics/backtest.json 재생성
+  generate-stats.ts       numbers/statistics/popularity/backtest.json 재생성
   verify-phase*.ts        단계별 데이터 기반 스모크 테스트
-data/, public/data/       캐싱된 JSON (draws/numbers/statistics/backtest)
+data/, public/data/       캐싱된 JSON (draws/sales/numbers/statistics/popularity/backtest)
 .github/workflows/        데이터 자동 갱신 + Pages 자동 배포
 ```
 
@@ -144,7 +149,7 @@ data/, public/data/       캐싱된 JSON (draws/numbers/statistics/backtest)
 "당첨 확률"이라는 표현은 어디에도 쓰지 않습니다.
 
 Combination Character(Luck Profile)는 Balance/Pattern/Trend 3개는 위 스코어를
-재사용하고, Rarity(=100−Frequency 스코어)와 Diversity(번호 구간 분산 + 연속번호
+재사용하고, Rarity(역대 최다·최소 출현 횟수 사이의 상대 위치)와 Diversity(번호 구간 분산 + 연속번호
 페널티)는 별도 계산합니다. 5축 점수 조합으로 8종 캐릭터 중 하나를 결정합니다
 (전부·전무 → High Roller/Quiet Player, 두 축 동률 → Wild Card, 그 외 최댓값 축).
 
@@ -201,7 +206,7 @@ npm test                  # vitest 유닛 테스트
 npm run lint               # eslint
 
 npm run fetch-draws         # data/draws.json 갱신 (미러 접근 필요)
-npm run generate-stats       # numbers/statistics/backtest.json 재생성 (seed=42 고정)
+npm run generate-stats       # numbers/statistics/popularity/backtest.json 재생성 (seed=42 고정)
 npm run verify-reproducibility  # 백테스트 재현성 검증
 ```
 

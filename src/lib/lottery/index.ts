@@ -10,6 +10,8 @@ export * from "./monteCarlo";
 export * from "./config";
 export * from "./scoring";
 export * from "./generator";
+export * from "./popularity";
+export * from "./spread";
 export * from "./backtest";
 export * from "./luckProfile";
 export * from "./analyzer";

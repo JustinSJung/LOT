@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buildPageMetadata } from "@/lib/seo";
+import { independentPrizeOdds, spreadPrizeOdds, type PopularityModel } from "@/lib/lottery";
+import popularityData from "../../../data/popularity.json";
+
+const popularity = popularityData as unknown as PopularityModel | null;
+const percent = (v: number) => `${(v * 100).toFixed(2)}%`;
 
 export const metadata: Metadata = buildPageMetadata({
   title: "방법론",
@@ -74,6 +79,40 @@ export default function MethodologyPage() {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+          분산 5게임이 바꾸는 것과 못 바꾸는 것
+        </h2>
+        <div className="mt-3 space-y-3 text-sm leading-relaxed text-neutral-400">
+          <p>
+            1등 확률은 바꾸지 못합니다. 어떤 번호를 고르든 한 게임에 8,145,060분의 1입니다.
+          </p>
+          <p>
+            바뀌는 것은 두 가지입니다. 5게임의 번호를 겹치지 않게 나누면 그중 하나라도 5등
+            이상일 확률이 {percent(independentPrizeOdds())}에서 {percent(spreadPrizeOdds())}로
+            조금 오릅니다. 대신 여러 게임이 한꺼번에 맞는 경우가 줄어서, 당첨되는 게임 수의
+            평균은 그대로입니다.
+          </p>
+          <p>
+            1등 당첨금은 당첨자끼리 나눕니다. 그래서 다른 사람이 덜 고르는 번호로 당첨되면
+            한 사람 몫이 커집니다. 번호별 인기도는 회차별 판매액과 5등 당첨자 수로 추정합니다.
+          </p>
+          {popularity?.validation && (
+            <p>
+              추정이 맞는지는 학습에 쓰지 않은 {popularity.validation.testDraws[0]}~
+              {popularity.validation.testDraws[1]}회차로 확인했습니다. 덜 인기 있는 번호가 나온
+              회차의 1등은 판매량으로 예상한 인원의{" "}
+              {popularity.validation.unpopularFirstWinnerRatio.toFixed(2)}배, 인기 번호가 나온
+              회차는 {popularity.validation.popularFirstWinnerRatio.toFixed(2)}배였습니다. 회차마다
+              편차가 커서 평균적인 경향으로만 봐야 합니다.
+            </p>
+          )}
+          <p>
+            두 가지를 다 적용해도 로또의 평균 당첨금은 구입 금액보다 적습니다.
+          </p>
+        </div>
       </section>
 
       <section className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
